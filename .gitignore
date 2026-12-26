@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+service/.venv/
+service/artifacts/
+service/.env
+service/.pytest_cache/
+service/**/__pycache__/
+!service/.env.example
+
+.DS_Store

@@ -1,0 +1,10 @@
+{
+  "models": [
+    "toppop"
+  ],
+  "catalog_size": 10000,
+  "train_window_days": 293.92586805555555,
+  "test_recall_at_10": {
+    "toppop": 0.0061
+  }
+}

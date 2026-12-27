@@ -1,0 +1,6 @@
+{
+  "models": ["toppop"],
+  "catalog_size": 5,
+  "train_window_days": 1,
+  "test_recall_at_10": {"toppop": 0.2}
+}

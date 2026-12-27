@@ -158,7 +158,7 @@ venv/
 
 # Local dataset downloads
 /yambda/
-research/yambda/
+eda/yambda/
 ENV/
 env.bak/
 venv.bak/

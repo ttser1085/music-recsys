@@ -1,13 +1,10 @@
 {
   "models": [
-    "content_knn",
     "toppop"
   ],
-  "catalog_size": 48335,
-  "embedding_dim": 128,
+  "catalog_size": 10000,
   "train_window_days": 293.92586805555555,
   "test_recall_at_10": {
-    "content_knn": 0.0016,
     "toppop": 0.0061
   }
 }

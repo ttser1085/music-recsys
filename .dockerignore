@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+.pytest_cache
+__pycache__
+*.pyc
+eda
+research
+yambda
+ml/ML.ipynb
+ml/scripts
+tests
+*.db
+.python-version

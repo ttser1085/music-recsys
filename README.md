@@ -58,4 +58,66 @@
 
 ## Структура проекта
 
-_В разработке._
+- `eda/` — разбор датасета Yambda.
+- `ml/` — обучение и артефакты модели.
+- `app/` — сервис инференса на FastAPI.
+
+## Сервис инференса
+
+Сервис принимает историю прослушиваний и возвращает top-N популярных треков. Модель `toppop` исключает треки, которые уже есть в истории. Эмбеддинги для инференса не нужны.
+
+### Веса
+
+В git лежат `ml/artifacts/model_meta.json` и `ml/artifacts/toppop_item_ids.npy`. Этого достаточно для запуска сервиса.
+
+### Локальный запуск
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+export JWT_SECRET=change-me
+export DATABASE_URL=sqlite:///./recsys.db
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+Документация: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+Пример запроса:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/forward \
+  -H 'Content-Type: application/json' \
+  -d '{"history":[173296],"model":"toppop","top_n":3}'
+```
+
+Ожидаемый ответ — JSON с полями `tracks` и `model`.
+
+Токен:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/token \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin"}'
+```
+
+Удаление истории требует заголовок `Authorization: Bearer <token>`.
+
+### Docker
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Поднимаются PostgreSQL и сервис. При старте контейнер применяет `alembic upgrade head`. Документация та же: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+### Тесты
+
+```bash
+pytest -q
+```
+
+Тесты используют отдельные маленькие артефакты и базу `tests/test.db`.

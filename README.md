@@ -56,6 +56,37 @@
 - **Гибридные модели** — сочетание коллаборативных и контентных сигналов.
 - **Нейросетевые подходы** - изучить и применить DL подходы для кандидатогенерации/ранжирования.
 
-## Структура проекта
+## Запуск сервиса (FastAPI)
+  
+   ### Миграции и начальные данные
 
-_В разработке._
+  - Начальные данные (веса моделей): `python scripts/export_artifacts.py` — строит артефакты в `artifacts/`.
+  - Локально схему БД создают миграции: `alembic upgrade head` (база берётся из `DATABASE_URL`, по умолчанию `sqlite:///./recsys.db`).
+  - В Docker миграции применяются автоматически при старте контейнера приложения.
+  - Настройки: нужно скопировать `.env.example` в `.env` и задать `JWT_SECRET`.
+
+  ### Запуск
+
+      docker compose up --build
+
+  Документация API: http://localhost:8000/docs
+
+  ### Пример запроса
+
+      curl -X POST http://localhost:8000/forward \
+        -H 'Content-Type: application/json' \
+        -d '{"history": [<item_id>], "model": "content_knn", "top_n": 10}'
+
+  Ожидаемый ответ:
+
+      {"tracks": [<10 id треков>], "model": "content_knn", "fallback": false}
+
+  ### Тесты
+
+      pytest -v
+
+## Ответы на задания
+К доп. заданию "Архитектура и зависимости" (просили объяснить на примере одного запроса как части между собой связаны):
+
+    На примере POST /forward: запрос валидируется схемой ForwardRequest (schemas.py) -> маршрут (routers/recommend.py) получает через Depends сессию БД (get_db из database.py) -> вызывает 
+    бизнес-логику (Recommender.recommend из services/recommender.py) -> результат сохраняется в БД через ORM-модель PredictionRecord (models.py) -> ответ сериализуется схемой ForwardResponse.

@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+.idea
+__pycache__
+*.pyc
+*.ipynb
+*.pdf
+recsys.db
+.dockerignore
+Dockerfile
+docker-compose.yml

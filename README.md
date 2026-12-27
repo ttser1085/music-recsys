@@ -84,6 +84,7 @@
 
       {"tracks": [<10 id треков>], "model": "content_knn", "fallback": false}
 
+## Ответы на задания
 К доп. заданию "Архитектура и зависимости" (просили объяснить на примере одного запроса как части между собой связаны):
 
     На примере POST /forward: запрос валидируется схемой ForwardRequest (schemas.py) -> маршрут (routers/recommend.py) получает через Depends сессию БД (get_db из database.py) -> вызывает 

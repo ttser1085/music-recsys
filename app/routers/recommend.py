@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
 from sqlalchemy.orm import Session
+from typing import Literal
 
 from app.database import get_db
 from app.models import PredictionRecord
@@ -16,8 +17,16 @@ def forward(req: ForwardRequest, request: Request, db: Session = Depends(get_db)
     return resp
 
 @router.get('/history', response_model=list[HistoryItem])
-def history(db: Session = Depends(get_db)) -> list[PredictionRecord]:
-    return db.query(PredictionRecord).order_by(PredictionRecord.id).all()
+def history(
+        db: Session = Depends(get_db),
+        limit: int = Query(default=100, gt=0),
+        offset: int = Query(default=0, ge=0),
+        model: Literal['content_knn', 'toppop'] | None = None,
+) -> list[PredictionRecord]:
+    q = db.query(PredictionRecord)
+    if model is not None:
+      q = q.filter(PredictionRecord.model == model)
+    return q.order_by(PredictionRecord.id).limit(limit).offset(offset).all()
 
 @router.delete('/history')
 def delete_history(db: Session = Depends(get_db), user: str = Depends(get_current_user)) -> dict[str, str]:

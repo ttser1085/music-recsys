@@ -41,3 +41,36 @@ def test_delete_history_authorized(client):
     r = client.delete('/history', headers={'Authorization': f'Bearer {token}'})
     assert r.status_code == 200
     assert client.get('/history').json() == []
+
+
+def _make_records(client, n=5):
+    for i in range(n):
+        client.post('/forward', json={'history': [i + 1]})
+
+
+def test_history_pagination(client):
+    _make_records(client, 5)
+    page1 = client.get('/history', params={'limit': 2, 'offset': 0}).json()
+    page2 = client.get('/history', params={'limit': 2, 'offset': 2}).json()
+    page3 = client.get('/history', params={'limit': 2, 'offset': 4}).json()
+    ids = [r['id'] for r in page1 + page2 + page3]
+    assert len(ids) == len(set(ids)) == 5
+    assert ids == sorted(ids)
+
+
+def test_history_filter_by_model(client):
+    client.post('/forward', json={'history': [1]})
+    client.post('/forward', json={'history': [1], 'model': 'toppop'})
+    r = client.get('/history', params={'model': 'toppop'})
+    assert [x['model'] for x in r.json()] == ['toppop']
+
+
+def test_history_filter_no_matches(client):
+    _make_records(client, 2)
+    r = client.get('/history', params={'model': 'toppop'})
+    assert r.status_code == 200
+    assert r.json() == []
+
+def test_history_invalid_pagination(client):
+    assert client.get('/history', params={'limit': 0}).status_code == 422
+    assert client.get('/history', params={'offset': -1}).status_code == 422

@@ -11,11 +11,27 @@ from datetime import datetime, timezone
 from sqlalchemy import JSON, DateTime, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
+from datetime import timedelta
+
+import jwt
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 ARTIFACTS_DIR = Path('artifacts')
 DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./recsys.db')
+JWT_SECRET = os.getenv('JWT_SECRET')
+if not JWT_SECRET:
+    raise RuntimeError('Задайте JWT_SECRET в переменных окружения')
+
+ADMIN_USERNAME = os.getenv('ADMIN_USERNAME', 'admin')
+ADMIN_PASSWORD = os.getenv('ADMIN_PASSWORD', 'admin')
+JWT_TTL_MINUTES = int(os.getenv('JWT_TTL_MINUTES', '60'))
+ALGORITHM = 'HS256'
 
 engine = create_engine(DATABASE_URL, connect_args={'check_same_thread': False} if DATABASE_URL.startswith('sqlite') else {})
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+bearer = HTTPBearer(auto_error=False)
 
 
 class Base(DeclarativeBase):
@@ -30,8 +46,7 @@ class PredictionRecord(Base):
     history: Mapped[list[int]] = mapped_column(JSON)
     tracks: Mapped[list[int]] = mapped_column(JSON)
     fallback: Mapped[bool]
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class HistoryItem(BaseModel):
@@ -43,6 +58,17 @@ class HistoryItem(BaseModel):
     created_at: datetime
 
     model_config = {'from_attributes': True}
+
+
+class TokenRequest(BaseModel):
+    username: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = 'bearer'
+    expires_in: int = Field(description='Срок действия токена в секундах')
 
 
 class ForwardRequest(BaseModel):
@@ -82,16 +108,30 @@ class Recommender:
         if model == 'toppop' or not known:
             seen = set(history)
             tracks = [int(i) for i in self.toppop if i not in seen][:top_n]
-            return ForwardResponse(tracks=tracks, model='toppop',
-                                   fallback=(model != 'toppop'))
+            return ForwardResponse(tracks=tracks, model='toppop', fallback=(model != 'toppop'))
         profile = self.E[known].mean(axis=0)
         profile /= np.linalg.norm(profile)
         scores = self.E @ profile
         scores[known] = -np.inf
         top = np.argpartition(-scores, top_n)[:top_n]
         top = top[np.argsort(-scores[top])]
-        return ForwardResponse(tracks=[int(self.item_ids[i]) for i in top],
-                               model='content_knn', fallback=False)
+        return ForwardResponse(tracks=[int(self.item_ids[i]) for i in top], model='content_knn', fallback=False)
+
+
+def create_token(sub: str) -> str:
+    payload = {'sub': sub, 'exp': datetime.now(timezone.utc) + timedelta(minutes=JWT_TTL_MINUTES)}
+    return jwt.encode(payload, JWT_SECRET, algorithm=ALGORITHM)
+
+
+def get_current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> str:
+    if creds is None:
+        raise HTTPException(status_code=401, detail='Не передан токен')
+    try:
+        payload = jwt.decode(creds.credentials, JWT_SECRET, algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail='Недействительный или просроченный токен')
+    return payload['sub']
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -134,3 +174,16 @@ def popular(top_n: int = 10) -> PopularResponse:
 def history() -> list[PredictionRecord]:
     with SessionLocal() as s:
         return s.query(PredictionRecord).order_by(PredictionRecord.id).all()
+
+@app.post('/token', response_model=TokenResponse)
+def token(req: TokenRequest) -> TokenResponse:
+    if req.username != ADMIN_USERNAME or req.password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail='Неверные учётные данные')
+    return TokenResponse(access_token=create_token(req.username), expires_in=JWT_TTL_MINUTES * 60)
+
+@app.delete('/history')
+def delete_history(user: str = Depends(get_current_user)) -> dict[str, str]:
+    with SessionLocal() as s:
+        s.query(PredictionRecord).delete()
+        s.commit()
+    return {'status': 'ok'}

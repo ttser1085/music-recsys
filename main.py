@@ -17,7 +17,7 @@ import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-ARTIFACTS_DIR = Path('artifacts')
+ARTIFACTS_DIR = Path(os.getenv('ARTIFACTS_DIR', 'artifacts'))
 DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./recsys.db')
 JWT_SECRET = os.getenv('JWT_SECRET')
 if not JWT_SECRET:

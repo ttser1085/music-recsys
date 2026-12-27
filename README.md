@@ -56,6 +56,30 @@
 - **Гибридные модели** — сочетание коллаборативных и контентных сигналов.
 - **Нейросетевые подходы** - изучить и применить DL подходы для кандидатогенерации/ранжирования.
 
-## Структура проекта
+## Запуск сервиса (FastAPI)
+  
+  ### Подготовка
 
-_В разработке._
+  1. Получить веса моделей (скачивает датасет Yambda с HuggingFace и строит артефакты в `artifacts/`):
+
+     `python scripts/export_artifacts.py`
+  
+  2. Создать файл `.env` в корне с секретом для JWT:
+
+     `JWT_SECRET=<случайная строка>`
+
+  ### Запуск
+
+      docker compose up --build
+
+  Документация API: http://localhost:8000/docs
+
+  ### Пример запроса
+
+      curl -X POST http://localhost:8000/forward \
+        -H 'Content-Type: application/json' \
+        -d '{"history": [<item_id>], "model": "content_knn", "top_n": 10}'
+
+  Ожидаемый ответ:
+
+      {"tracks": [<10 id треков>], "model": "content_knn", "fallback": false}

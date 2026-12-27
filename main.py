@@ -6,7 +6,44 @@ import numpy as np
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+import os
+from datetime import datetime, timezone
+from sqlalchemy import JSON, DateTime, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
+
 ARTIFACTS_DIR = Path('artifacts')
+DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./recsys.db')
+
+engine = create_engine(DATABASE_URL, connect_args={'check_same_thread': False} if DATABASE_URL.startswith('sqlite') else {})
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class PredictionRecord(Base):
+    __tablename__ = 'predictions'
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    model: Mapped[str] = mapped_column(String(32))
+    history: Mapped[list[int]] = mapped_column(JSON)
+    tracks: Mapped[list[int]] = mapped_column(JSON)
+    fallback: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class HistoryItem(BaseModel):
+    id: int
+    model: str
+    history: list[int]
+    tracks: list[int]
+    fallback: bool
+    created_at: datetime
+
+    model_config = {'from_attributes': True}
+
 
 class ForwardRequest(BaseModel):
     history: list[int] = Field(description='ID прослушанных пользователем треков')
@@ -58,6 +95,7 @@ class Recommender:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    Base.metadata.create_all(engine)
     app.state.recommender = Recommender(ARTIFACTS_DIR)
     yield
 
@@ -80,9 +118,19 @@ def health() -> dict[str, str]:
 
 @app.post('/forward', response_model=ForwardResponse)
 def forward(req: ForwardRequest) -> ForwardResponse:
-    return app.state.recommender.recommend(req.history, req.model, req.top_n)
+    resp = app.state.recommender.recommend(req.history, req.model, req.top_n)
+    with SessionLocal() as s:
+        s.add(PredictionRecord(model=resp.model, history=req.history,
+                               tracks=resp.tracks, fallback=resp.fallback))
+        s.commit()
+    return resp
 
 @app.get('/popular', response_model=PopularResponse)
 def popular(top_n: int = 10) -> PopularResponse:
     rec: Recommender = app.state.recommender
     return PopularResponse(tracks=[int(i) for i in rec.toppop[:top_n]])
+
+@app.get('/history', response_model=list[HistoryItem])
+def history() -> list[PredictionRecord]:
+    with SessionLocal() as s:
+        return s.query(PredictionRecord).order_by(PredictionRecord.id).all()

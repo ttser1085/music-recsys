@@ -4,3 +4,4 @@ numpy==2.5.5
 sqlalchemy>=2.0
 pyjwt>=2.8
 psycopg2-binary>=2.9
+alembic>=1.13

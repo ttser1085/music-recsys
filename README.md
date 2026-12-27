@@ -83,3 +83,8 @@
   Ожидаемый ответ:
 
       {"tracks": [<10 id треков>], "model": "content_knn", "fallback": false}
+
+К доп. заданию "Архитектура и зависимости" (просили объяснить на примере одного запроса как части между собой связаны):
+
+    На примере POST /forward: запрос валидируется схемой ForwardRequest (schemas.py) -> маршрут (routers/recommend.py) получает через Depends сессию БД (get_db из database.py) -> вызывает 
+    бизнес-логику (Recommender.recommend из services/recommender.py) -> результат сохраняется в БД через ORM-модель PredictionRecord (models.py) -> ответ сериализуется схемой ForwardResponse.

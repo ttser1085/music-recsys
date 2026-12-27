@@ -219,5 +219,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-artifacts/*.npzа
+artifacts/*.npz
 recsys.db

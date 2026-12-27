@@ -1,3 +1,7 @@
+from fastapi.testclient import TestClient
+from app.main import app
+
+
 def test_info(client):
     r = client.get('/info')
     assert r.status_code == 200
@@ -45,9 +49,6 @@ def test_delete_history_authorized(client):
     assert r.status_code == 200
     assert client.get('/history').json() == []
 
-
-from fastapi.testclient import TestClient
-from app.main import app
 
 def test_delete_history_persists_after_restart(client):
     token = client.post('/token', json={'username': 'admin', 'password': 'admin'}).json()['access_token']

@@ -29,18 +29,35 @@ def test_forward_invalid(client):
 
 
 def test_delete_history_unauthorized(client):
+    client.post('/forward', json={'history': [1, 2]})
+    before = client.get('/history').json()
+    assert before
     assert client.delete('/history').status_code == 401
     r = client.delete('/history', headers={'Authorization': 'Bearer bad.token'})
     assert r.status_code == 401
+    assert client.get('/history').json() == before
 
 
 def test_delete_history_authorized(client):
-    token = client.post('/token', json={'username': 'admin', 'password': 'admin'}) \
-        .json()['access_token']
+    token = client.post('/token', json={'username': 'admin', 'password': 'admin'}).json()['access_token']
     client.post('/forward', json={'history': [1, 2]})
     r = client.delete('/history', headers={'Authorization': f'Bearer {token}'})
     assert r.status_code == 200
     assert client.get('/history').json() == []
+
+
+from fastapi.testclient import TestClient
+from app.main import app
+
+def test_delete_history_persists_after_restart(client):
+    token = client.post('/token', json={'username': 'admin', 'password': 'admin'}).json()['access_token']
+    client.post('/forward', json={'history': [1, 2]})
+    r = client.delete('/history', headers={'Authorization': f'Bearer {token}'})
+    assert r.status_code == 200
+    assert client.get('/history').json() == []
+
+    with TestClient(app) as c2:  # перезапуск: новое приложение, та же БД
+        assert c2.get('/history').json() == []
 
 
 def _make_records(client, n=5):
